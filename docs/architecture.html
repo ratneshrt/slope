@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How slope works</title>
+<meta name="claude:search" content="Architecture documentation for slope, a send-only WhatsApp linked-device engine built on the whatsmeow Go library. It covers the protocol layers, linking, sending, the hub, storage, safety limits and troubleshooting, with diagrams. Dark monochrome technical reference with an orange accent.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#000;--s1:#0a0a0a;--s2:#111;--ink:#e8e8e8;--hi:#fafafa;--t2:#a1a1a1;--t3:#6b6b6b;--line:#262626;--line2:#1c1c1c;--acc:#ff4f00}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px;background:var(--bg)}
+body{margin:0;background:var(--bg) radial-gradient(circle,#ffffff12 1px,transparent 1.2px) 0 0/20px 20px;color:var(--ink);font:16.5px/1.6 Geist,system-ui,sans-serif;overflow-x:clip}
+a{color:var(--hi)}
+code,pre,.mono{font-family:"Geist Mono",ui-monospace,monospace}
+code{font-size:.88em;background:var(--s2);border:1px solid var(--line2);border-radius:5px;padding:1px 5px;overflow-wrap:anywhere}
+pre,.scroll{overflow-x:auto}
+.band{padding-block:clamp(28px,4vw,60px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+h1{font-size:clamp(36px,6vw,56px);line-height:1.04;letter-spacing:-.035em;font-weight:600;color:var(--hi);margin:0 0 18px}
+h1 i,h2 i{font-style:normal;color:#3a3a3a}
+h2{font-size:clamp(28px,3.6vw,38px);line-height:1.08;letter-spacing:-.03em;font-weight:600;color:var(--hi);margin:0 0 12px}
+h3{font-size:19px;letter-spacing:-.01em;font-weight:600;color:var(--hi);margin:28px 0 6px}
+p{margin:0 0 14px;max-width:70ch}
+.lede{font-size:clamp(17px,2vw,20px);color:var(--t2);max-width:62ch}
+.lede b{color:var(--hi);font-weight:500}
+nav{position:sticky;top:0;z-index:5;background:#000d;backdrop-filter:blur(8px);border-bottom:1px solid var(--line2)}
+nav .scroll{display:flex;gap:4px;padding:10px max(5vw,16px);max-width:1280px;margin:0 auto;scrollbar-width:none}
+nav a{flex:none;text-decoration:none;color:var(--t2);font-size:14px;padding:8px 12px;border-radius:8px;border:1px solid transparent}
+nav a:hover,nav a:focus-visible{color:var(--hi);border-color:var(--line);outline:none}
+.logo{display:flex;align-items:center;gap:10px;margin-bottom:34px;font:500 14px "Geist Mono",monospace;color:var(--ink)}
+.logo svg{width:22px;height:22px}
+section+section{border-top:1px solid var(--line2)}
+figure{margin:22px 0 8px}
+figure svg{display:block;width:100%;height:auto;color:var(--ink)}
+figcaption{color:var(--t3);font-size:14px;margin-top:10px;max-width:80ch}
+.fig{border:1px solid var(--line);border-radius:14px;background:linear-gradient(#ffffff08,transparent 40%),#050505e6;padding:clamp(12px,2vw,22px)}
+.wide svg{min-width:640px}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.card{border:1px solid var(--line);border-radius:14px;background:#070707e6;padding:18px 18px 14px}
+.card h3{margin-top:0}
+.card p{color:var(--t2);font-size:15.5px}
+.card ul{margin:0;padding-left:18px;color:var(--t2);font-size:15.5px}
+.card li{margin:4px 0}
+.card li b,.card p b{color:var(--ink);font-weight:500}
+.two{display:grid;gap:clamp(18px,3vw,40px);grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));align-items:start}
+.kv{display:grid;grid-template-columns:minmax(0,10em) minmax(0,1fr);gap:0;border-top:1px solid var(--line2);margin:14px 0}
+.kv>*{padding:10px 0;border-bottom:1px solid var(--line2);font-size:15.5px}
+.kv dt{font-family:"Geist Mono",monospace;color:var(--hi);font-size:14px;padding-right:12px}
+.kv dd{margin:0;color:var(--t2)}
+.big{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:14px;margin:22px 0}
+.big div{border-top:1px solid var(--line);padding-top:12px}
+.big b{display:block;font-size:clamp(30px,4vw,42px);font-weight:600;letter-spacing:-.03em;color:var(--hi);line-height:1.1}
+.big span{color:var(--t2);font-size:15px}
+.note{border-left:2px solid var(--acc);padding:4px 0 4px 14px;color:var(--t2);margin:18px 0;max-width:75ch}
+.note b{color:var(--hi);font-weight:500}
+.steps{counter-reset:s;list-style:none;padding:0;margin:14px 0;max-width:75ch}
+.steps li{counter-increment:s;position:relative;padding:0 0 12px 38px;color:var(--t2)}
+.steps li::before{content:counter(s);position:absolute;left:0;top:1px;width:24px;height:24px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;font:500 12px "Geist Mono",monospace;color:var(--hi)}
+.steps li b{color:var(--ink);font-weight:500}
+.code{position:relative;margin:14px 0}
+.code pre{margin:0;background:#050505;border:1px solid var(--line);border-radius:12px;padding:16px;font-size:13.5px;line-height:1.6;color:var(--ink)}
+.code button{position:absolute;top:8px;right:8px;font:500 13px Geist,sans-serif;color:var(--t2);background:var(--s2);border:1px solid var(--line);border-radius:8px;padding:6px 12px;min-height:34px;cursor:pointer}
+.code button:hover,.code button:focus-visible{color:var(--hi);outline:1px solid #444}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 12px 10px 0;border-bottom:1px solid var(--line2);vertical-align:top}
+th{color:var(--t3);font-weight:500;font-size:14px}
+td:first-child{font-family:"Geist Mono",monospace;color:var(--hi);font-size:13.5px;white-space:nowrap}
+td{color:var(--t2)}
+footer{color:var(--t3);font-size:14px}
+@media(max-width:600px){table{font-size:13.5px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line2)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start;white-space:normal}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--t3);font-family:Geist,sans-serif}.stack td:empty{display:none}.kv{grid-template-columns:minmax(0,1fr)}.kv dt{border-bottom:0;padding-bottom:0}}
+@media(prefers-reduced-motion:no-preference){.flow{stroke-dasharray:4 6;animation:m 1.6s linear infinite}@keyframes m{to{stroke-dashoffset:-20}}}
+</style>
+</head>
+<body>
+
+<section class="band" id="top">
+<div class="wrap">
+  <div class="logo"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="6" fill="#ff4f00"/><path d="M6 17L18 7" stroke="#000" stroke-width="2.6" stroke-linecap="round"/></svg>slope · architecture</div>
+  <h1>How slope and whatsmeow work<i>.</i></h1>
+  <p class="lede"><b>whatsmeow</b> is a Go library that speaks WhatsApp's linked-device protocol. <b>slope</b> is the send-only engine built on top of it for quadratic: it decides what may be sent, how keys are stored, when to stop, and how to talk to the hub.</p>
+
+  <figure class="fig scroll wide">
+  <svg viewBox="0 0 1000 430" role="img" aria-label="A request goes from a device to the hub, to a slope sender on the laptop or Moto, through whatsmeow, to WhatsApp's servers and the recipient">
+    <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+    <g font-family="Geist" text-anchor="middle">
+      <rect x="16" y="150" width="170" height="90" rx="14" fill="#0a0a0a" stroke="#3a3a3a"/>
+      <text x="101" y="188" font-size="16" font-weight="600" fill="#fafafa">any device</text>
+      <text x="101" y="212" font-size="12" fill="#a1a1a1" font-family="Geist Mono">app · q · telegram</text>
+      <rect x="240" y="150" width="170" height="90" rx="14" fill="#151515" stroke="#fafafa" stroke-opacity=".7"/>
+      <text x="325" y="188" font-size="16" font-weight="600" fill="#fafafa">hub</text>
+      <text x="325" y="212" font-size="12" fill="#a1a1a1" font-family="Geist Mono">route · queue 24 h</text>
+
+      <rect x="470" y="30" width="250" height="150" rx="14" fill="#0a0a0a" stroke="#ff4f00" stroke-opacity=".8"/>
+      <text x="595" y="56" font-size="15" font-weight="600" fill="#fafafa">laptop · quadratic-wa</text>
+      <rect x="486" y="70" width="218" height="44" rx="9" fill="#111" stroke="#333"/><text x="595" y="97" font-size="13" fill="#e8e8e8">slope: policy and state</text>
+      <rect x="486" y="122" width="218" height="44" rx="9" fill="#111" stroke="#333"/><text x="595" y="149" font-size="13" fill="#e8e8e8">whatsmeow: protocol</text>
+
+      <rect x="470" y="220" width="250" height="150" rx="14" fill="#0a0a0a" stroke="#ff4f00" stroke-opacity=".8"/>
+      <text x="595" y="246" font-size="15" font-weight="600" fill="#fafafa">moto · libquadwa.so</text>
+      <rect x="486" y="260" width="218" height="44" rx="9" fill="#111" stroke="#333"/><text x="595" y="287" font-size="13" fill="#e8e8e8">slope: policy and state</text>
+      <rect x="486" y="312" width="218" height="44" rx="9" fill="#111" stroke="#333"/><text x="595" y="339" font-size="13" fill="#e8e8e8">whatsmeow: protocol</text>
+
+      <rect x="790" y="150" width="190" height="90" rx="14" fill="#0a0a0a" stroke="#3a3a3a"/>
+      <text x="885" y="188" font-size="16" font-weight="600" fill="#fafafa">WhatsApp</text>
+      <text x="885" y="212" font-size="12" fill="#a1a1a1">then the recipient</text>
+    </g>
+    <g stroke="currentColor" stroke-opacity=".7" fill="none" marker-end="url(#ah)">
+      <path d="M186 195L236 195"/><path d="M410 175L466 115"/><path d="M410 215L466 290"/>
+      <path d="M720 105C760 105 760 175 788 180"/><path d="M720 295C760 295 760 215 788 210"/>
+    </g>
+    <text x="500" y="405" text-anchor="middle" font-size="12.5" fill="#6b6b6b" font-family="Geist Mono">each sender is its own linked device with its own keys · one of them sends each message</text>
+  </svg>
+  <figcaption>Two independent senders, so either can be off. State as of 30 December 2026: the laptop is linked and connected; the Moto runs slope and still needs linking.</figcaption>
+  </figure>
+</div>
+</section>
+
+<nav aria-label="Sections"><div class="scroll">
+  <a href="#split">Who does what</a><a href="#stack">Protocol stack</a><a href="#pair">Linking</a><a href="#send">Sending</a><a href="#recv">Receiving</a><a href="#engine">Engine</a><a href="#hub">Hub</a><a href="#storage">Storage</a><a href="#safety">Safety</a><a href="#ops">Operating</a><a href="#limits">Gaps</a>
+</div></nav>
+
+<section class="band" id="split"><div class="wrap">
+  <h2>The library speaks the protocol, slope sets the rules<i>.</i></h2>
+  <div class="two">
+    <div class="card"><h3>whatsmeow</h3><p>Third-party, open source (MPL-2.0), unofficial. Pinned to <code>v0.0.0-20261222190848-64f7de68a738</code>.</p><ul>
+      <li>WebSocket, Noise handshake, binary XML, protobufs</li><li>Pairing by QR or code</li><li>Signal-protocol encryption via <code>go.mau.fi/libsignal</code></li><li>Device lists, prekeys, group sender keys, retry receipts</li><li>Contact sync (app state) and group info</li></ul></div>
+    <div class="card"><h3>slope</h3><p>Ours. Everything that decides behaviour.</p><ul>
+      <li>One recipient per request, no bulk call</li><li>Send limits kept on disk</li><li>Encrypted database, key from keyring or Keystore</li><li>Reconnect rules and permanent stops</li><li>Hub protocol, and logs without content</li></ul></div>
+  </div>
+  <p class="note">They meet at one small interface, <code>messenger</code> in <code>engine.go</code>: identity, link, unlink, connect, disconnect, known-recipient, send, contacts and events. <b>Only <code>whatsmeow.go</code> imports the protocol.</b> A home-made engine would replace that file and everything behind it.</p>
+  <div class="scroll"><table class="stack"><thead><tr><th>File</th><th>Holds</th></tr></thead><tbody>
+    <tr><td>engine.go</td><td>commands, status, connection loop, send path</td></tr>
+    <tr><td>whatsmeow.go</td><td>the adapter to the library</td></tr>
+    <tr><td>state.go</td><td>encrypted database, limits, stop state</td></tr>
+    <tr><td>transport.go</td><td>hub WebSocket and stdio JSON lines</td></tr>
+    <tr><td>main.go</td><td>modes, config, key loading</td></tr>
+    <tr><td>diagnostics.go</td><td>redacted log lines</td></tr>
+  </tbody></table></div>
+</div></section>
+
+<section class="band" id="stack"><div class="wrap">
+  <h2>Five layers between a message and the wire<i>.</i></h2>
+  <p>A linked device talks to <code>wss://web.whatsapp.com/ws/chat</code>, the same endpoint family as WhatsApp Web. This describes what the library does; it is not an official WhatsApp specification.</p>
+  <dl class="kv">
+    <dt>5 · content</dt><dd>A protobuf message. Slope only builds a plain text <code>Conversation</code>.</dd>
+    <dt>4 · end to end</dt><dd>The protobuf is encrypted with the Signal protocol, separately for each recipient device. WhatsApp's servers carry it without being able to read it.</dd>
+    <dt>3 · stanzas</dt><dd>Binary XML: nodes with attributes and children (<code>message</code>, <code>receipt</code>, <code>iq</code>). Common strings are sent as dictionary tokens.</dd>
+    <dt>2 · transport crypto</dt><dd><code>Noise_XX_25519_AESGCM_SHA256</code>. A handshake authenticates both ends and yields the keys that encrypt every later frame.</dd>
+    <dt>1 · frames</dt><dd>WebSocket over TLS. Each frame has a 3-byte length; the connection opens with the header <code>W A</code>, a protocol version and the dictionary version.</dd>
+  </dl>
+  <p>Keepalive pings go every 20 to 30 seconds. Three missed in a row and slope treats the socket as dead and opens a new one.</p>
+  <h3>The keys a linked device holds</h3>
+  <div class="scroll"><table class="stack"><thead><tr><th>Key</th><th>Used for</th></tr></thead><tbody>
+    <tr><td>noise key</td><td>authenticating this device in the transport handshake</td></tr>
+    <tr><td>identity key</td><td>the device's long-term Signal identity</td></tr>
+    <tr><td>signed prekey · one-time prekeys</td><td>letting others start an encrypted session while this device is away (uploaded in batches of 50, refilled below 5)</td></tr>
+    <tr><td>sessions</td><td>one Double Ratchet per peer device: keys move forward with each message</td></tr>
+    <tr><td>sender keys</td><td>group messages: encrypt once, share the key with each member device</td></tr>
+    <tr><td>app state keys</td><td>reading synced data such as saved contacts</td></tr>
+  </tbody></table></div>
+</div></section>
+
+<section class="band" id="pair"><div class="wrap">
+  <h2>Linking makes a new device, never a copy<i>.</i></h2>
+  <figure class="fig scroll wide"><div id="f-pair"></div><figcaption>QR linking. A pairing code does the same job: you type an 8-character code on the phone instead of scanning.</figcaption></figure>
+  <ul>
+    <li>The QR carries a server reference, this device's public keys and a pairing secret. It rotates; slope gives up after 3 minutes.</li>
+    <li>For a pairing code, the server accepts only a "Browser (OS)" name, so slope sends <code>Chrome (Linux)</code>, as quadratic did before.</li>
+    <li>The name under Linked devices is the app name, <code>quadratic</code>.</li>
+    <li>Moving or copying a login is refused (<code>wa.give</code>, <code>wa.pull.*</code>). Copies used by two hosts were what got the old design unlinked.</li>
+  </ul>
+</div></section>
+
+<section class="band" id="send"><div class="wrap">
+  <h2>One send, checked before it leaves<i>.</i></h2>
+  <figure class="fig scroll wide"><div id="f-send"></div><figcaption>A direct message. The attempt is written to disk before the send, so a crash cannot win back quota.</figcaption></figure>
+  <ol class="steps">
+    <li><b>Validate.</b> One phone number or one <code>g:&lt;group id&gt;</code>; text of 1 to 4096 bytes.</li>
+    <li><b>Connect.</b> Up to 10 s if the socket is down.</li>
+    <li><b>Recipient check.</b> A saved contact or an observed chat counts as known. A group must be joined.</li>
+    <li><b>Reserve quota.</b> Per minute, per day and first-time caps.</li>
+    <li><b>Send.</b> The library fetches the recipient's device list, gets prekey bundles for devices without a session, encrypts per device (your own other devices included) and waits for the server's acknowledgement, up to 10 s.</li>
+    <li><b>Never retry blindly.</b> If the result is unknown, slope says so and drops the socket. Check WhatsApp before sending again.</li>
+  </ol>
+  <h3>Groups</h3>
+  <p>The message is encrypted once with a sender key, and that key is sent to each member device that lacks it. Announcement-only groups are left out of the synced names.</p>
+  <h3>Retry receipts</h3>
+  <p>If a recipient cannot decrypt, it sends a retry receipt and the library re-encrypts <b>the same message</b>. This works only while slope is connected. It is not a second message.</p>
+  <p class="note"><b>"Sent" means WhatsApp accepted it.</b> It does not mean delivered or read.</p>
+</div></section>
+
+<section class="band" id="recv"><div class="wrap">
+  <h2>It only sends, but it still receives<i>.</i></h2>
+  <p>A linked device is sent your incoming and outgoing messages, and the library decrypts them in memory. Slope keeps only <b>which chat, and when</b>, to order contacts and tell known people from strangers. Message text is never stored or logged.</p>
+  <ul>
+    <li>History is not downloaded. Only a small bootstrap that arrives inside a message is read, for chat timestamps.</li>
+    <li>Saved contact names and joined groups sync to the hub, first about 30 s after connecting, then every 6 hours.</li>
+  </ul>
+</div></section>
+
+<section class="band" id="engine"><div class="wrap">
+  <h2>Stay connected, but know when to stop<i>.</i></h2>
+  <p>The library's auto-reconnect is off. Slope runs its own loop: it checks every 30 s, backs off from 1 s to 1 minute on failures, and leaves at least 10 s between connection attempts.</p>
+  <div class="two">
+    <div class="card"><h3>Reconnects after</h3><ul><li>a dropped socket</li><li>sleep or a network change (<code>wa.nudge</code>)</li><li>missed keepalives</li></ul></div>
+    <div class="card"><h3>Stops for good after</h3><ul><li>logged out by WhatsApp</li><li>a temporary ban</li><li>client too old</li><li>another connection replacing this stream</li></ul><p>The stop survives restarts. Only an explicit unlink clears it, and the send counts stay.</p></div>
+  </div>
+  <h3>Commands</h3>
+  <div class="scroll"><table class="stack"><thead><tr><th>Action</th><th>Does</th></tr></thead><tbody>
+    <tr><td>wa.link · wa.unlink</td><td>start linking (QR or code) · log out and clear</td></tr>
+    <tr><td>wa.send</td><td><code>number</code>, <code>text</code>, optional <code>name</code></td></tr>
+    <tr><td>wa.status · wa.nudge · ping</td><td>publish state · refresh the socket · liveness</td></tr>
+    <tr><td>wa.home · wa.drop · wa.unpark</td><td>kept for compatibility with the earlier hub</td></tr>
+    <tr><td>wa.warm · wa.visit · wa.hangup</td><td>accepted, do nothing</td></tr>
+  </tbody></table></div>
+  <p>Frames are the mesh's JSON: <code>cmd</code> in, <code>res</code> out, <code>evt</code> for <code>wa</code> state, <code>caps</code>, <code>contacts</code> and <code>contacts.seen</code>. The laptop speaks them over a WebSocket to the hub; on Android the app runs slope as a child process and pipes JSON lines.</p>
+</div></section>
+
+<section class="band" id="hub"><div class="wrap">
+  <h2>The hub picks one sender, and only one<i>.</i></h2>
+  <ol class="steps">
+    <li><b>Order:</b> the requesting device's own link, then the primary phone, then any other connected sender.</li>
+    <li><b>Failover</b> only when the first one refused before sending (not connected, stopped, busy, at a limit) or was offline.</li>
+    <li><b>No failover</b> after a timeout or an unclear result, because the message may have gone.</li>
+    <li><b>Queue:</b> with no sender available it waits up to 24 hours, then you're told it didn't go.</li>
+  </ol>
+  <div class="scroll"><table class="stack"><thead><tr><th>Laptop / Moto</th><th>A message from the Nothing</th></tr></thead><tbody>
+    <tr><td>on / on</td><td>one of them sends it, once</td></tr>
+    <tr><td>off / on</td><td>the Moto sends it (after linking)</td></tr>
+    <tr><td>on / off</td><td>the laptop sends it</td></tr>
+    <tr><td>off / off</td><td>waits at the hub</td></tr>
+  </tbody></table></div>
+  <p class="note">The hub is a Durable Object in your own Cloudflare account. <b>It sees recipient numbers, message text, contact names and chat times in plain form</b>, and stores queued messages. Slope does not yet encrypt these from the hub.</p>
+</div></section>
+
+<section class="band" id="storage"><div class="wrap">
+  <h2>Keys are encrypted where they rest<i>.</i></h2>
+  <p>Login keys, sessions, chat times, limits and stop state live in one SQLite file, <code>slope.db</code>, encrypted with the Adiantum VFS of <code>ncruces/go-sqlite3</code> under a random 32-byte key. Without the key, slope refuses to start.</p>
+  <div class="scroll"><table class="stack"><thead><tr><th>Host</th><th>Data</th><th>Key</th></tr></thead><tbody>
+    <tr><td>laptop</td><td><code>~/.local/share/quadratic-slope</code></td><td>OS keyring: service <code>quadratic</code>, user <code>storage-key</code></td></tr>
+    <tr><td>moto</td><td>app-private <code>files/slope</code></td><td>wrapped by Android Keystore, passed to slope on stdin</td></tr>
+  </tbody></table></div>
+  <p>This protects a copied or stolen file. It does not protect against someone controlling the running device.</p>
+</div></section>
+
+<section class="band" id="safety"><div class="wrap">
+  <h2>Limits lower the risk, they don't remove it<i>.</i></h2>
+  <div class="big">
+    <div><b>3</b><span>sends a minute, per sender</span></div>
+    <div><b>30</b><span>sends in 24 hours, per sender</span></div>
+    <div><b>2</b><span>first-time recipients in 24 hours, per sender</span></div>
+  </div>
+  <p>Config can lower these, not raise them. With two senders linked, the combined ceiling is double. These are our own cautious numbers, not WhatsApp's.</p>
+  <p class="note"><b>WhatsApp can restrict or ban an account for using an unofficial client.</b> That holds for whatsmeow, slope, or anything written from scratch. Slope does nothing to disguise itself or avoid detection.</p>
+  <ul><li>Send only what a person asked for, mostly to people who know you.</li><li>No bulk sends or auto-replies.</li><li>If WhatsApp warns or logs out a device, stop and find out why.</li></ul>
+</div></section>
+
+<section class="band" id="ops"><div class="wrap">
+  <h2>Running it and finding faults<i>.</i></h2>
+  <div class="code"><pre>systemctl --user status quadratic-wa
+journalctl --user -u quadratic-wa -f
+q | grep -i whatsapp</pre></div>
+  <p>The log shows start, hub and WhatsApp connects and drops, stops, and each send's result with its length and the asking device. It never shows numbers, names, text, keys or codes.</p>
+  <div class="scroll"><table class="stack"><thead><tr><th>You see</th><th>Meaning and next step</th></tr></thead><tbody>
+    <tr><td>not_connected</td><td>check the internet on that device</td></tr>
+    <tr><td>limit_minute · limit_day · limit_first_recipient</td><td>a cap was reached; wait</td></tr>
+    <tr><td>outcome_unknown</td><td>check WhatsApp before sending again</td></tr>
+    <tr><td>logged_out · temporary_ban · stream_replaced</td><td>find the cause, then unlink and link again</td></tr>
+    <tr><td>client_outdated</td><td>update whatsmeow, review the changes, rebuild, relink</td></tr>
+  </tbody></table></div>
+</div></section>
+
+<section class="band" id="limits"><div class="wrap">
+  <h2>What is not proven or not done<i>.</i></h2>
+  <ul>
+    <li>Little live use so far: the laptop has sent; the Moto link and the on/off cases are untested.</li>
+    <li>Staying connected on the Moto with the screen off is untested.</li>
+    <li>whatsmeow and libsignal have not been audited by us. libsignal is GPL-3.0, so sharing the built app means sharing its source.</li>
+    <li>One refused message at the head of the hub queue can delay those behind it until it expires.</li>
+    <li>Moving a device's clock a day forward resets its send counts.</li>
+    <li>Text only: no media, reactions, replies or delivery ticks.</li>
+  </ul>
+  <h3>Writing our own protocol engine</h3>
+  <p>A learning path, using test data and no real account: frames and Noise, then binary XML and protobufs, then X3DH and the Double Ratchet, then device lists and sender keys. It would need to keep up with WhatsApp's changes before it could replace the library.</p>
+  <footer>Written 30 December 2026 from the slope and quadratic source on this laptop. When the code changes, this page needs updating.</footer>
+</div></section>
+
+<script>
+{
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  let n = 0;
+  // lanes: names; steps: [from, to, label, kind]  kind: "" socket, "d" direct (tailscale), "u" usb/adb, "a" approval (orange), "n" a note on one lane
+  function seq(id, lanes, steps, aria) {
+    const el = document.getElementById(id); if (!el) return;
+    const k = ++n, W = 860, top = 64, gap = 42, H = top + steps.length * gap + 18;
+    const x = i => 80 + i * (W - 160) / (lanes.length - 1);
+    let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(aria)}"><defs>`;
+    for (const [m, c] of [["w", "currentColor"], ["o", "#ff4f00"]]) s += `<marker id="a${k}${m}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="${c}"/></marker>`;
+    s += `</defs>`;
+    lanes.forEach((l, i) => {
+      const [name, sub] = l.split("|");
+      s += `<line x1="${x(i)}" y1="46" x2="${x(i)}" y2="${H - 6}" stroke="#2a2a2a" stroke-dasharray="3 4"/>`;
+      s += `<rect x="${x(i) - 68}" y="8" width="136" height="38" rx="10" fill="#111" stroke="#333"/>`;
+      s += `<text x="${x(i)}" y="${sub ? 25 : 32}" text-anchor="middle" font-size="14" font-weight="600" fill="#fafafa">${esc(name)}</text>`;
+      if (sub) s += `<text x="${x(i)}" y="40" text-anchor="middle" font-size="10.5" fill="#8a8a8a" font-family="Geist Mono">${esc(sub)}</text>`;
+    });
+    steps.forEach(([a, b, label, kind = ""], j) => {
+      const y = top + j * gap + 22;
+      if (kind === "n" || a === b) {
+        s += `<rect x="${x(a) - 5}" y="${y - 14}" width="10" height="22" rx="3" fill="#fafafa" opacity=".85"/>`;
+        const last = a === lanes.length - 1; // the last lane's notes sit to its left
+        s += `<text x="${x(a) + (last ? -14 : 14)}" y="${y + 1}" text-anchor="${last ? "end" : "start"}" font-size="12.5" fill="#cfcfcf">${esc(label)}</text>`;
+        return;
+      }
+      const o = kind === "a", col = o ? "#ff4f00" : "currentColor";
+      const dash = kind === "d" ? ' stroke-dasharray="7 5"' : kind === "u" ? ' stroke-dasharray="2 4"' : "";
+      const x1 = x(a) + (b > a ? 6 : -6), x2 = x(b) + (b > a ? -6 : 6);
+      s += `<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="${col}" stroke-width="1.4"${dash} marker-end="url(#a${k}${o ? "o" : "w"})"/>`;
+      s += `<text x="${(x1 + x2) / 2}" y="${y - 7}" text-anchor="middle" font-size="12.5" fill="${o ? "#ff8a52" : "#cfcfcf"}">${esc(label)}</text>`;
+    });
+    el.innerHTML = s + `</svg>`;
+  }
+
+  window.seq = seq;
+}
+  seq("f-pair", ["slope|laptop / moto", "WhatsApp|servers", "your phone|WhatsApp app"], [
+    [0, 1, "connect, Noise handshake"],
+    [1, 0, "pairing references"],
+    [0, 0, "show QR with public keys", "n"],
+    [2, 0, "you scan the QR"],
+    [2, 1, "approve the new device"],
+    [1, 0, "pair-success + signed identity"],
+    [0, 1, "countersigned identity"],
+    [0, 1, "reconnect and log in"],
+    [0, 1, "upload prekeys"],
+    [1, 0, "contacts (app state sync)"],
+  ], "Slope connects, shows a QR, the phone scans and approves it, and slope logs in as a new device");
+
+  seq("f-send", ["device|you", "hub|mesh", "slope|sender", "WhatsApp|servers"], [
+    [0, 1, "msg.send {to, text}"],
+    [1, 2, "wa.send {number, text}"],
+    [2, 2, "validate, check recipient, reserve", "n"],
+    [2, 3, "device list query"],
+    [2, 3, "prekey bundles if needed"],
+    [2, 3, "message encrypted per device"],
+    [3, 2, "server ack"],
+    [2, 1, "res ok"],
+    [1, 0, "sent"],
+  ], "A message goes from a device to the hub, to slope, and to WhatsApp, and the acknowledgement returns");
+</script>
+</body>
+</html>

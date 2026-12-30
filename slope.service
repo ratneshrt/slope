@@ -1,0 +1,12 @@
+[Unit]
+Description=Slope WhatsApp engine
+After=network-online.target
+
+[Service]
+ExecStart=%h/.local/bin/slope mesh
+UMask=0077
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=default.target

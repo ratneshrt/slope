@@ -1,0 +1,10 @@
+/slope
+/dist/
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+*.sqlite3
+*.sqlite3-*
+/wa.json
+/prototype/
