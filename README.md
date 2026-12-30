@@ -49,3 +49,7 @@ The session, link timestamp, chat timestamps, stop state and send counters use t
 On logout, a temporary ban, a client-outdated response or a replaced stream, Slope disconnects, reports the reason and persists the stop. A logout also reports the dead device ID. Explicit unlink clears the stop so you can link again. WhatsApp retry receipts are handled during the active connection. Slope never resubmits a send with an unknown outcome.
 
 The hub sees recipient numbers, outgoing text, synced names and chat timestamps. The local keyring, Android host and running process are trusted. At-rest encryption provides confidentiality against offline reads. File tampering, backups and process memory are outside that protection. A device owner can affect rolling limits by changing the clock. WhatsApp is accessed through an unofficial client and accounts can be banned.
+
+## License
+
+GPL-3.0, see [LICENSE](LICENSE). Slope uses whatsmeow (MPL-2.0) and libsignal (GPL-3.0).
